@@ -8,7 +8,7 @@ tags: []
 language: en
 draft: false
 ---
-As you can read at the title, you're right this my first personal blog i'm kinda nervous. However, you might be recognized that my writing is not as good as others people. I still need your advice to make me growth. Therefore, i had build comment section below so you can left your comment.
+As you can read at the title, you're right this is my first personal blog i'm kinda nervous. However, you might be recognized that my writing is not as good as others people. I still need your advice to make me growth. Therefore, i had build comment section below so you can left your comment.
 
 ## My interested
 
