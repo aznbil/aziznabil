@@ -125,3 +125,9 @@ pnpm dev
 2. **Cloudinary:** Create a free account and note your `PUBLIC_CLOUDINARY_CLOUD_NAME`.
 3. **GitHub OAuth App:** Register an OAuth App for Keystatic GitHub mode and set `KEYSTATIC_GITHUB_CLIENT_ID`, `KEYSTATIC_GITHUB_CLIENT_SECRET`, `KEYSTATIC_SECRET`, and `ADMIN_GITHUB_USER`.
 4. **Vercel:** Import this repository, configure all environment variables listed in [`.env.example`](.env.example), and create a Deploy Hook for `VERCEL_DEPLOY_HOOK_URL`.
+
+---
+
+## Bug Reports & Contact
+
+Found a bug or issue? Please report it via email to **[surboy95@gmail.com](mailto:surboy95@gmail.com)** (or open an issue in this repository) with a brief description and steps to reproduce.
