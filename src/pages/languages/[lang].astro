@@ -1,0 +1,125 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PostCard from '../../components/PostCard.astro';
+import { getPublishedPosts, type PostEntry } from '../../lib/posts';
+import { strings } from '../../lib/strings';
+
+export async function getStaticPaths() {
+  const supportedLanguages = ['en', 'id', 'ja', 'nl', 'es'] as const;
+  const allPosts = await getPublishedPosts();
+
+  return supportedLanguages.map((lang) => ({
+    params: { lang },
+    props: {
+      lang,
+      posts: allPosts.filter((p) => p.data.language === lang),
+    },
+  }));
+}
+
+interface Props {
+  lang: string;
+  posts: PostEntry[];
+}
+
+const { lang, posts } = Astro.props;
+const langNames: Record<string, string> = {
+  en: 'English',
+  id: 'Indonesian',
+  ja: 'Japanese',
+  nl: 'Dutch',
+  es: 'Spanish',
+};
+const langName = langNames[lang] || lang.toUpperCase();
+---
+
+<BaseLayout title={`${langName} Posts`}>
+  <div class="reading-container archive-page">
+    <nav class="back-nav" aria-label="Breadcrumb">
+      <a href="/" class="back-link label-text">&larr; {strings.allPosts}</a>
+    </nav>
+
+    <header class="archive-header">
+      <div class="title-row">
+        <span class="tag-pill active-lang">{lang.toUpperCase()}</span>
+        <h1 class="archive-title">Posts in {langName}</h1>
+      </div>
+      <p class="archive-meta">
+        {posts.length} published {posts.length === 1 ? 'post' : 'posts'}
+      </p>
+    </header>
+
+    <section class="posts-list">
+      {
+        posts.length === 0 ? (
+          <div class="surface-card empty-state">
+            <p class="label-text">No posts published in {langName} yet.</p>
+          </div>
+        ) : (
+          posts.map((post) => <PostCard post={post} />)
+        )
+      }
+    </section>
+  </div>
+</BaseLayout>
+
+<style>
+  .archive-page {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-lg);
+  }
+
+  .back-link {
+    color: var(--color-text-secondary);
+    text-decoration: none;
+  }
+
+  .back-link:hover {
+    color: var(--color-text);
+  }
+
+  .archive-header {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .title-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .active-lang {
+    background-color: var(--color-surface);
+    color: var(--color-text);
+  }
+
+  .archive-title {
+    font-size: var(--font-size-h1-mobile);
+    line-height: 1.2;
+  }
+
+  @media (min-width: 640px) {
+    .archive-title {
+      font-size: var(--font-size-h1);
+    }
+  }
+
+  .archive-meta {
+    font-size: var(--font-size-body-sm);
+    color: var(--color-text-secondary);
+  }
+
+  .posts-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+  }
+
+  .empty-state {
+    text-align: center;
+  }
+</style>

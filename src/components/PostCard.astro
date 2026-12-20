@@ -1,0 +1,120 @@
+---
+import type { PostEntry } from '../lib/posts';
+import { formatDisplayDate, estimateReadingTime } from '../lib/posts';
+import LanguageBadge from './LanguageBadge.astro';
+
+interface Props {
+  post: PostEntry;
+}
+
+const { post } = Astro.props;
+const readTime = estimateReadingTime(post.body);
+const searchText = [
+  post.data.title,
+  post.data.description,
+  ...(post.data.tags || []),
+]
+  .join(' ')
+  .toLowerCase();
+---
+
+<article class="post-card glass-card" data-search={searchText}>
+  <div class="card-meta">
+    <div class="meta-left label-text">
+      <time datetime={post.data.publishedAt}>{formatDisplayDate(post.data.publishedAt)}</time>
+      <span class="meta-dot" aria-hidden="true">·</span>
+      <span>{readTime}</span>
+    </div>
+    <LanguageBadge language={post.data.language} isLink={true} />
+  </div>
+
+  <h2 class="card-title">
+    <a href={`/posts/${post.id}`}>{post.data.title}</a>
+  </h2>
+
+  <p class="card-description">{post.data.description}</p>
+
+  {
+    post.data.tags && post.data.tags.length > 0 && (
+      <div class="tags-group">
+        {post.data.tags.map((tag) => (
+          <a href={`/tags/${tag.toLowerCase()}`} class="tag-pill">
+            #{tag}
+          </a>
+        ))}
+      </div>
+    )
+  }
+</article>
+
+<style>
+  .post-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    cursor: pointer;
+  }
+
+  .card-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+  }
+
+  .meta-left {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .meta-dot {
+    opacity: 0.6;
+  }
+
+  .card-title {
+    font-size: var(--font-size-h2);
+    line-height: 1.3;
+    letter-spacing: -0.015em;
+  }
+
+  .card-title a {
+    color: var(--color-text);
+    text-decoration: none;
+  }
+
+  /* Stretched link: makes the whole card clickable without nesting interactive elements */
+  .card-title a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+
+  .post-card:hover .card-title a,
+  .card-title a:hover {
+    color: var(--color-accent);
+  }
+
+  .card-description {
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-body);
+    line-height: 1.55;
+  }
+
+  .tags-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-top: 4px;
+  }
+
+  /* Keep tag pills and language badge clickable above the stretched card link */
+  .post-card :global(.lang-badge),
+  .post-card .tag-pill {
+    position: relative;
+    z-index: 2;
+  }
+</style>

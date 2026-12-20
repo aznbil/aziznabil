@@ -1,0 +1,416 @@
+---
+// AccessibilityMenu.astro — Client-side accessibility controls persisted in localStorage
+---
+
+<div class="a11y-root">
+  <button
+    type="button"
+    id="a11y-trigger"
+    class="a11y-trigger-btn"
+    aria-label="Accessibility settings"
+    aria-expanded="false"
+    aria-controls="a11y-panel"
+    aria-haspopup="dialog"
+    title="Accessibility settings"
+  >
+    <!-- Universal accessibility person icon -->
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="19"
+      height="19"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="4.5" r="1.5"></circle>
+      <path d="m6 8.5 6 1.5 6-1.5"></path>
+      <path d="M12 10v5"></path>
+      <path d="m9 21 3-6 3 6"></path>
+    </svg>
+  </button>
+
+  <div
+    id="a11y-panel"
+    class="a11y-panel hidden"
+    role="dialog"
+    aria-label="Accessibility settings"
+  >
+    <div class="a11y-panel-header">
+      <span class="a11y-title">Accessibility</span>
+      <button type="button" id="a11y-reset" class="a11y-reset-btn">Reset</button>
+    </div>
+
+    <!-- Font Size -->
+    <div class="a11y-group">
+      <span class="a11y-label">Text Size</span>
+      <div class="a11y-seg" role="group" aria-label="Text size">
+        <button type="button" class="a11y-opt" data-font="normal" aria-pressed="true">Normal</button>
+        <button type="button" class="a11y-opt" data-font="lg" aria-pressed="false">Large</button>
+        <button type="button" class="a11y-opt" data-font="xl" aria-pressed="false">XL</button>
+      </div>
+    </div>
+
+    <!-- Color Vision & Contrast -->
+    <div class="a11y-group">
+      <span class="a11y-label">Color Vision &amp; Contrast</span>
+      <div class="a11y-grid" role="group" aria-label="Color vision mode">
+        <button type="button" class="a11y-opt" data-color="default" aria-pressed="true">
+          Default
+        </button>
+        <button type="button" class="a11y-opt" data-color="deuteranopia" aria-pressed="false">
+          Red-Green Safe
+        </button>
+        <button type="button" class="a11y-opt" data-color="tritanopia" aria-pressed="false">
+          Blue-Yellow Safe
+        </button>
+        <button type="button" class="a11y-opt" data-color="high-contrast" aria-pressed="false">
+          High Contrast
+        </button>
+      </div>
+    </div>
+
+    <!-- Toggles -->
+    <div class="a11y-toggles">
+      <button
+        type="button"
+        id="a11y-spacing"
+        class="a11y-toggle-row"
+        aria-pressed="false"
+      >
+        <span>Readable Spacing</span>
+        <span class="a11y-pill">OFF</span>
+      </button>
+
+      <button
+        type="button"
+        id="a11y-motion"
+        class="a11y-toggle-row"
+        aria-pressed="false"
+      >
+        <span>Reduce Motion</span>
+        <span class="a11y-pill">OFF</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<style>
+  .a11y-root {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .a11y-trigger-btn {
+    background: transparent;
+    border: none;
+    color: var(--color-text-secondary);
+    padding: 8px;
+    border-radius: var(--rounded-md);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
+  }
+
+  .a11y-trigger-btn:hover,
+  .a11y-trigger-btn[aria-expanded='true'] {
+    background-color: var(--color-surface);
+    color: var(--color-text);
+  }
+
+  .a11y-panel {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    width: 288px;
+    max-width: calc(100vw - 32px);
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--rounded-lg);
+    padding: 16px;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  }
+
+  .a11y-panel.hidden {
+    display: none;
+  }
+
+  .a11y-panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--color-border-subtle);
+  }
+
+  .a11y-title {
+    font-family: var(--font-display);
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--color-text);
+  }
+
+  .a11y-reset-btn {
+    background: transparent;
+    border: none;
+    font-family: var(--font-body);
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--color-accent);
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: var(--rounded-sm);
+  }
+
+  .a11y-reset-btn:hover {
+    background-color: var(--color-surface-bright);
+  }
+
+  .a11y-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .a11y-label {
+    font-family: var(--font-body);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+  }
+
+  .a11y-seg {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+
+  .a11y-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .a11y-opt {
+    background-color: var(--color-surface-low);
+    color: var(--color-text-secondary);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--rounded-sm);
+    padding: 7px 8px;
+    font-family: var(--font-body);
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: center;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease,
+      border-color 0.15s ease;
+  }
+
+  .a11y-opt:hover {
+    background-color: var(--color-surface-bright);
+    color: var(--color-text);
+  }
+
+  .a11y-opt[aria-pressed='true'] {
+    background-color: var(--color-accent);
+    color: var(--color-on-accent);
+    border-color: var(--color-accent);
+  }
+
+  .a11y-toggles {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-top: 2px;
+  }
+
+  .a11y-toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    background-color: var(--color-surface-low);
+    color: var(--color-text);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--rounded-sm);
+    padding: 8px 10px;
+    font-family: var(--font-body);
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+  }
+
+  .a11y-toggle-row:hover {
+    background-color: var(--color-surface-bright);
+  }
+
+  .a11y-pill {
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: var(--rounded-full);
+    background-color: var(--color-surface);
+    color: var(--color-text-secondary);
+  }
+
+  .a11y-toggle-row[aria-pressed='true'] .a11y-pill {
+    background-color: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+</style>
+
+<script is:inline>
+  (function () {
+    const STORAGE_KEY = 'a11y-prefs';
+    const defaults = { font: 'normal', color: 'default', spacing: false, motion: false };
+
+    const trigger = document.getElementById('a11y-trigger');
+    const panel = document.getElementById('a11y-panel');
+    const resetBtn = document.getElementById('a11y-reset');
+    const spacingBtn = document.getElementById('a11y-spacing');
+    const motionBtn = document.getElementById('a11y-motion');
+    const fontBtns = Array.from(document.querySelectorAll('[data-font]'));
+    const colorBtns = Array.from(document.querySelectorAll('[data-color]'));
+
+    if (!trigger || !panel) return;
+
+    function loadPrefs() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? { ...defaults, ...JSON.parse(raw) } : { ...defaults };
+      } catch {
+        return { ...defaults };
+      }
+    }
+
+    function applyPrefs(prefs) {
+      const root = document.documentElement;
+      if (prefs.font && prefs.font !== 'normal') {
+        root.setAttribute('data-a11y-font', prefs.font);
+      } else {
+        root.removeAttribute('data-a11y-font');
+      }
+
+      if (prefs.color && prefs.color !== 'default') {
+        root.setAttribute('data-a11y-color', prefs.color);
+      } else {
+        root.removeAttribute('data-a11y-color');
+      }
+
+      if (prefs.spacing) {
+        root.setAttribute('data-a11y-spacing', 'true');
+      } else {
+        root.removeAttribute('data-a11y-spacing');
+      }
+
+      if (prefs.motion) {
+        root.setAttribute('data-a11y-motion', 'reduce');
+      } else {
+        root.removeAttribute('data-a11y-motion');
+      }
+
+      fontBtns.forEach(function (btn) {
+        btn.setAttribute('aria-pressed', String(btn.getAttribute('data-font') === prefs.font));
+      });
+      colorBtns.forEach(function (btn) {
+        btn.setAttribute('aria-pressed', String(btn.getAttribute('data-color') === prefs.color));
+      });
+
+      if (spacingBtn) {
+        spacingBtn.setAttribute('aria-pressed', String(Boolean(prefs.spacing)));
+        const pill = spacingBtn.querySelector('.a11y-pill');
+        if (pill) pill.textContent = prefs.spacing ? 'ON' : 'OFF';
+      }
+
+      if (motionBtn) {
+        motionBtn.setAttribute('aria-pressed', String(Boolean(prefs.motion)));
+        const pill = motionBtn.querySelector('.a11y-pill');
+        if (pill) pill.textContent = prefs.motion ? 'ON' : 'OFF';
+      }
+    }
+
+    let prefs = loadPrefs();
+    applyPrefs(prefs);
+
+    function saveAndApply(next) {
+      prefs = next;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
+      } catch {
+        // Ignore storage errors
+      }
+      applyPrefs(prefs);
+    }
+
+    function setOpen(open) {
+      panel.classList.toggle('hidden', !open);
+      trigger.setAttribute('aria-expanded', String(open));
+    }
+
+    trigger.addEventListener('click', function (e) {
+      e.stopPropagation();
+      const isOpen = trigger.getAttribute('aria-expanded') === 'true';
+      setOpen(!isOpen);
+    });
+
+    document.addEventListener('click', function (e) {
+      if (!panel.classList.contains('hidden') && !panel.contains(e.target) && e.target !== trigger) {
+        setOpen(false);
+      }
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && trigger.getAttribute('aria-expanded') === 'true') {
+        setOpen(false);
+        trigger.focus();
+      }
+    });
+
+    fontBtns.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        saveAndApply({ ...prefs, font: btn.getAttribute('data-font') || 'normal' });
+      });
+    });
+
+    colorBtns.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        saveAndApply({ ...prefs, color: btn.getAttribute('data-color') || 'default' });
+      });
+    });
+
+    if (spacingBtn) {
+      spacingBtn.addEventListener('click', function () {
+        saveAndApply({ ...prefs, spacing: !prefs.spacing });
+      });
+    }
+
+    if (motionBtn) {
+      motionBtn.addEventListener('click', function () {
+        saveAndApply({ ...prefs, motion: !prefs.motion });
+      });
+    }
+
+    if (resetBtn) {
+      resetBtn.addEventListener('click', function () {
+        saveAndApply({ ...defaults });
+      });
+    }
+  })();
+</script>

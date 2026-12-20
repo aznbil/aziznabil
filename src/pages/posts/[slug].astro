@@ -1,0 +1,351 @@
+---
+import { render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import LanguageBadge from '../../components/LanguageBadge.astro';
+import CommentList from '../../components/CommentList.astro';
+import CommentForm from '../../components/CommentForm.astro';
+import {
+  getPublishedPosts,
+  formatDisplayDate,
+  estimateReadingTime,
+  getCoverImageUrl,
+  type PostEntry,
+} from '../../lib/posts';
+import { buildSrcSet, getCloudinaryUrl } from '../../lib/cloudinary';
+import { getApprovedComments } from '../../lib/supabase';
+import { strings } from '../../lib/strings';
+
+export async function getStaticPaths() {
+  const posts = await getPublishedPosts();
+  return posts.map((post) => ({
+    params: { slug: post.id },
+    props: { post },
+  }));
+}
+
+interface Props {
+  post: PostEntry;
+}
+
+const { post } = Astro.props;
+const { Content } = await render(post);
+const rawCoverSrc = getCoverImageUrl(post.data.coverImage);
+const coverImageSrc = rawCoverSrc ? getCloudinaryUrl(rawCoverSrc, 1200) : undefined;
+const coverSrcSet = rawCoverSrc ? buildSrcSet(rawCoverSrc, [480, 800, 1200]) : undefined;
+const coverAlt =
+  typeof post.data.coverImage === 'object' && post.data.coverImage?.alt
+    ? post.data.coverImage.alt
+    : post.data.title;
+const readTime = estimateReadingTime(post.body);
+
+// Fetch approved comments at build time (baked into static HTML).
+// Gracefully returns empty array if Supabase is not configured yet.
+let approvedComments: Awaited<ReturnType<typeof getApprovedComments>> = [];
+try {
+  approvedComments = await getApprovedComments(post.id);
+} catch {
+  // Supabase not configured yet — no comments to show
+}
+---
+
+<BaseLayout
+  title={post.data.title}
+  description={post.data.description}
+  language={post.data.language}
+  ogImage={coverImageSrc}
+>
+  <article class="reading-container post-article">
+    <!-- Article Header -->
+    <header class="post-header">
+      <div class="post-meta">
+        <LanguageBadge language={post.data.language} isLink={true} />
+        <span class="meta-dot" aria-hidden="true">·</span>
+        <time class="label-text" datetime={post.data.publishedAt}>
+          {formatDisplayDate(post.data.publishedAt, 'long')}
+        </time>
+        <span class="meta-dot" aria-hidden="true">·</span>
+        <span class="label-text">{readTime}</span>
+        {
+          post.data.updatedAt && post.data.updatedAt !== post.data.publishedAt && (
+            <>
+              <span class="meta-dot" aria-hidden="true">·</span>
+              <span class="label-text">
+                {strings.updatedOn}{' '}
+                <time datetime={post.data.updatedAt}>
+                  {formatDisplayDate(post.data.updatedAt, 'short')}
+                </time>
+              </span>
+            </>
+          )
+        }
+      </div>
+
+      <h1 class="article-title">{post.data.title}</h1>
+
+      {
+        post.data.tags && post.data.tags.length > 0 && (
+          <div class="article-tags">
+            {post.data.tags.map((tag) => (
+              <a href={`/tags/${tag.toLowerCase()}`} class="tag-pill post-tag">
+                {tag}
+              </a>
+            ))}
+          </div>
+        )
+      }
+    </header>
+
+    <!-- Editorial Cover Image -->
+    {
+      coverImageSrc && (
+        <div class="cover-wrapper">
+          <img
+            src={coverImageSrc}
+            srcset={coverSrcSet}
+            sizes="(max-width: 720px) 100vw, 720px"
+            alt={coverAlt}
+            class="cover-image"
+            loading="lazy"
+          />
+        </div>
+      )
+    }
+
+    <!-- Article Body -->
+    <div class="post-body">
+      <Content />
+    </div>
+
+    <!-- Comments Section -->
+    <section id="comments-section" class="comments-section" aria-labelledby="comments-heading">
+      <h2 id="comments-heading" class="comments-heading">
+        {strings.commentSectionTitle}{' '}
+        <span class="comments-count">({approvedComments.length})</span>
+      </h2>
+
+      <!-- Approved comments baked at build time -->
+      <CommentList comments={approvedComments} />
+
+      <!-- Comment submission card -->
+      <div class="surface-card comment-form-card">
+        <div class="form-intro">
+          <h3>{strings.leaveAComment}</h3>
+          <p class="form-subtitle">{strings.commentPendingNotice}</p>
+        </div>
+        <CommentForm postSlug={post.id} />
+      </div>
+    </section>
+  </article>
+</BaseLayout>
+
+<style>
+  .post-article {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-lg);
+  }
+
+  .post-header {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+  }
+
+  .post-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .meta-dot {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-label);
+  }
+
+  .article-title {
+    font-size: var(--font-size-h1-mobile);
+    line-height: 1.2;
+    letter-spacing: -0.025em;
+  }
+
+  @media (min-width: 640px) {
+    .article-title {
+      font-size: var(--font-size-h1);
+    }
+  }
+
+  .article-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .post-tag {
+    background-color: var(--color-surface);
+  }
+
+  .post-tag:hover {
+    background-color: var(--color-surface-bright);
+  }
+
+  .cover-wrapper {
+    width: 100%;
+    overflow: hidden;
+    border-radius: var(--rounded-lg);
+    background-color: var(--color-surface);
+  }
+
+  .cover-image {
+    width: 100%;
+    max-height: 360px;
+    display: block;
+    object-fit: cover;
+  }
+
+  /* Editorial Article Prose */
+  .post-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+    font-size: var(--font-size-body);
+    line-height: 1.72;
+    color: var(--color-text-prose);
+  }
+
+  .post-body :global(> p:first-child) {
+    font-size: var(--font-size-body-lg);
+    line-height: 1.65;
+    color: var(--color-text);
+  }
+
+  .post-body :global(strong) {
+    color: var(--color-text);
+    font-weight: 700;
+  }
+
+  .post-body :global(a) {
+    color: var(--color-accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .post-body :global(a:hover) {
+    color: var(--color-text);
+  }
+
+  .post-body :global(h1),
+  .post-body :global(h2) {
+    font-family: var(--font-display);
+    font-size: var(--font-size-h2);
+    font-weight: 700;
+    color: var(--color-text);
+    margin-top: var(--space-md);
+    line-height: 1.3;
+  }
+
+  .post-body :global(h3) {
+    font-family: var(--font-display);
+    font-size: var(--font-size-h3);
+    font-weight: 600;
+    color: var(--color-text);
+    margin-top: var(--space-sm);
+    line-height: 1.35;
+  }
+
+  .post-body :global(ul),
+  .post-body :global(ol) {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-left: 22px;
+    color: var(--color-text);
+  }
+
+  .post-body :global(li::marker) {
+    color: var(--color-text-secondary);
+  }
+
+  .post-body :global(blockquote) {
+    background-color: var(--color-surface);
+    border-radius: var(--rounded-lg);
+    padding: 24px;
+    margin-block: var(--space-xs);
+    font-size: var(--font-size-body-lg);
+    line-height: 1.6;
+    color: var(--color-text);
+  }
+
+  .post-body :global(pre) {
+    background-color: var(--color-code-bg);
+    color: #e3e2e6;
+    border-radius: var(--rounded-lg);
+    padding: 20px 24px;
+    overflow-x: auto;
+    margin-block: var(--space-xs);
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+    line-height: 1.65;
+    border: 1px solid var(--color-border-subtle);
+  }
+
+  .post-body :global(:not(pre) > code) {
+    font-family: var(--font-mono);
+    font-size: 0.86em;
+    background-color: var(--color-surface);
+    color: var(--color-text);
+    padding: 2px 6px;
+    border-radius: var(--rounded-sm);
+  }
+
+  .post-body :global(hr) {
+    border: none;
+    border-top: 1px solid var(--color-border-subtle);
+    margin-block: var(--space-sm);
+  }
+
+  .post-body :global(img) {
+    max-width: 100%;
+    height: auto;
+    border-radius: var(--rounded-lg);
+  }
+
+  /* Comments Section */
+  .comments-section {
+    padding-top: var(--space-xl);
+    border-top: 1px solid var(--color-border-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-lg);
+  }
+
+  .comments-heading {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .comments-count {
+    font-family: var(--font-body);
+    font-size: var(--font-size-body);
+    font-weight: 400;
+    color: var(--color-text-secondary);
+  }
+
+  .comment-form-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+  }
+
+  .form-intro {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .form-subtitle {
+    font-size: var(--font-size-body-sm);
+    color: var(--color-text-secondary);
+  }
+</style>

@@ -1,0 +1,284 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PostCard from '../components/PostCard.astro';
+import { getPublishedPosts, getAllTags, getSiteSettings } from '../lib/posts';
+import { strings } from '../lib/strings';
+
+const posts = await getPublishedPosts();
+const tags = await getAllTags();
+const { heroEyebrow, heroTitle, heroDescription } = await getSiteSettings();
+---
+
+<BaseLayout title={strings.siteTitle}>
+  <div class="reading-container home-page">
+    <!-- Editorial Hero -->
+    <section class="home-hero">
+      {heroEyebrow && <p class="hero-eyebrow label-text">{heroEyebrow}</p>}
+      <h1 class="hero-title">{heroTitle}</h1>
+      {heroDescription && <p class="hero-description">{heroDescription}</p>}
+    </section>
+
+    <!-- Compact Topic Pills -->
+    {
+      tags.length > 0 && (
+        <nav class="tags-nav" aria-label="Filter by topic">
+          {tags.map((tag) => (
+            <a href={`/tags/${tag.name}`} class="tag-pill topic-chip">
+              #{tag.name}
+            </a>
+          ))}
+        </nav>
+      )
+    }
+
+    <!-- Search Bar (approved v1 client-side filter: title + tag + description) -->
+    {
+      posts.length > 0 && (
+        <div class="search-wrap" role="search">
+          <svg
+            class="search-icon"
+            xmlns="http://www.w3.org/2000/svg"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+          <input
+            type="search"
+            id="post-search"
+            class="search-input"
+            placeholder="Search posts by title, tag, or keyword..."
+            aria-label="Search posts by title, tag, or keyword"
+            autocomplete="off"
+          />
+          <button
+            type="button"
+            id="search-clear"
+            class="search-clear hidden"
+            aria-label="Clear search"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
+          </button>
+        </div>
+      )
+    }
+
+    <!-- Post List -->
+    <section class="posts-section" aria-label="Published posts">
+      {
+        posts.length === 0 ? (
+          <div class="surface-card empty-state">
+            <p class="label-text">{strings.noPostsFound}</p>
+          </div>
+        ) : (
+          <>
+            <div class="post-list" id="post-list">
+              {posts.map((post) => (
+                <PostCard post={post} />
+              ))}
+            </div>
+            <div class="surface-card empty-state hidden" id="search-empty" role="status">
+              <p class="empty-message">
+                No posts match <strong id="search-empty-query"></strong>.
+              </p>
+            </div>
+          </>
+        )
+      }
+    </section>
+  </div>
+</BaseLayout>
+
+<script is:inline>
+  (function () {
+    const input = document.getElementById('post-search');
+    const clearBtn = document.getElementById('search-clear');
+    const list = document.getElementById('post-list');
+    const emptyState = document.getElementById('search-empty');
+    const emptyQuery = document.getElementById('search-empty-query');
+
+    if (!input || !list || !emptyState || !emptyQuery) return;
+
+    const cards = Array.from(list.querySelectorAll('.post-card'));
+
+    function filterPosts() {
+      const raw = input.value.trim();
+      const terms = raw.toLowerCase().split(/\s+/).filter(Boolean);
+      let visibleCount = 0;
+
+      for (const card of cards) {
+        const haystack = card.getAttribute('data-search') || '';
+        const matches = terms.every((term) => haystack.includes(term));
+        card.classList.toggle('hidden', !matches);
+        if (matches) visibleCount += 1;
+      }
+
+      if (clearBtn) {
+        clearBtn.classList.toggle('hidden', raw.length === 0);
+      }
+
+      const showEmpty = visibleCount === 0 && terms.length > 0;
+      emptyState.classList.toggle('hidden', !showEmpty);
+      if (showEmpty) {
+        emptyQuery.textContent = `"${raw}"`;
+      }
+    }
+
+    input.addEventListener('input', filterPosts);
+
+    if (clearBtn) {
+      clearBtn.addEventListener('click', function () {
+        input.value = '';
+        filterPosts();
+        input.focus();
+      });
+    }
+  })();
+</script>
+
+<style>
+  .home-page {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-lg);
+  }
+
+  .home-hero {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+    padding-bottom: var(--space-sm);
+  }
+
+  .hero-eyebrow {
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--color-text-secondary);
+  }
+
+  .hero-title {
+    font-size: var(--font-size-h1-mobile);
+    line-height: 1.18;
+    letter-spacing: -0.025em;
+  }
+
+  @media (min-width: 640px) {
+    .hero-title {
+      font-size: 2.5rem;
+      line-height: 1.15;
+    }
+  }
+
+  .hero-description {
+    font-size: var(--font-size-body-lg);
+    line-height: 1.6;
+    color: var(--color-text-secondary);
+    max-width: 60ch;
+  }
+
+  .tags-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .topic-chip {
+    background-color: var(--color-surface);
+  }
+
+  .topic-chip:hover {
+    background-color: var(--color-surface-bright);
+    color: var(--color-text);
+  }
+
+  .search-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .search-icon {
+    position: absolute;
+    left: 14px;
+    color: var(--color-text-secondary);
+    pointer-events: none;
+  }
+
+  .search-input {
+    width: 100%;
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--rounded-md);
+    padding: 12px 40px 12px 42px;
+    font-size: var(--font-size-body);
+    color: var(--color-text);
+  }
+
+  .search-input::-webkit-search-cancel-button {
+    display: none;
+  }
+
+  .search-clear {
+    position: absolute;
+    right: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border: none;
+    border-radius: var(--rounded-sm);
+    background: transparent;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
+  }
+
+  .search-clear:hover {
+    background-color: var(--color-surface-bright);
+    color: var(--color-text);
+  }
+
+  .post-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+  }
+
+  .empty-state {
+    text-align: center;
+    color: var(--color-text-secondary);
+  }
+
+  .empty-message strong {
+    color: var(--color-text);
+  }
+
+  :global(.hidden) {
+    display: none !important;
+  }
+</style>

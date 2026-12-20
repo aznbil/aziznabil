@@ -1,0 +1,792 @@
+---
+import { z } from 'astro/zod';
+import { verifyAdminSession, triggerVercelDeployHook } from '../../lib/admin-auth';
+import { getSupabaseServiceClient } from '../../lib/supabase';
+import { formatDisplayDate, getPublishedPosts } from '../../lib/posts';
+import '../../styles/global.css';
+
+/**
+ * /admin/comments — Server-side comment moderation dashboard.
+ * Protected by Keystatic GitHub OAuth session matching ADMIN_GITHUB_USER.
+ */
+export const prerender = false;
+
+type CommentStatus = 'pending' | 'approved' | 'rejected';
+
+interface AdminCommentRow {
+  id: string;
+  post_slug: string;
+  name: string;
+  body: string;
+  status: CommentStatus;
+  created_at: string;
+}
+
+const moderationSchema = z.object({
+  id: z.string().uuid(),
+  action: z.enum(['approve', 'reject', 'delete']),
+});
+
+// Authenticate before reading or mutating comments
+const auth = await verifyAdminSession(Astro.cookies);
+if (!auth.ok) {
+  Astro.response.status = auth.status;
+}
+
+// Active status tab (?status=pending|approved|rejected)
+const statusParam = Astro.url.searchParams.get('status');
+const activeTab: CommentStatus =
+  statusParam === 'approved' || statusParam === 'rejected' ? statusParam : 'pending';
+
+let actionMessage: string | null = null;
+let actionError: string | null = null;
+let dbError: string | null = null;
+let comments: AdminCommentRow[] = [];
+const counts: Record<CommentStatus, number> = {
+  pending: 0,
+  approved: 0,
+  rejected: 0,
+};
+
+// Map post slugs to titles for nicer display (published posts only)
+const postTitleMap = new Map<string, string>();
+if (auth.ok) {
+  try {
+    const publishedPosts = await getPublishedPosts();
+    for (const post of publishedPosts) {
+      postTitleMap.set(post.id, post.data.title);
+    }
+  } catch {
+    // Non-fatal fallback: show raw slug
+  }
+
+  // Handle moderation actions (Approve / Reject / Delete)
+  if (Astro.request.method === 'POST') {
+    const origin = Astro.request.headers.get('origin');
+    if (origin && origin !== Astro.url.origin) {
+      Astro.response.status = 403;
+      actionError = 'Invalid request origin.';
+    } else {
+      try {
+        const formData = await Astro.request.formData();
+        const parsed = moderationSchema.safeParse({
+          id: formData.get('id'),
+          action: formData.get('action'),
+        });
+
+        if (!parsed.success) {
+          Astro.response.status = 400;
+          actionError = 'Invalid moderation action payload.';
+        } else {
+          const supabase = getSupabaseServiceClient();
+          const { id, action } = parsed.data;
+
+          let mutationError: string | null = null;
+
+          if (action === 'delete') {
+            const { error } = await supabase.from('comments').delete().eq('id', id);
+            mutationError = error ? error.message : null;
+          } else {
+            const nextStatus: CommentStatus = action === 'approve' ? 'approved' : 'rejected';
+            const { error } = await supabase
+              .from('comments')
+              .update({ status: nextStatus })
+              .eq('id', id);
+            mutationError = error ? error.message : null;
+          }
+
+          if (mutationError) {
+            console.error('[admin/comments] Mutation error:', mutationError);
+            actionError = 'Failed to update comment. Please try again.';
+          } else {
+            const hook = await triggerVercelDeployHook();
+            const verb =
+              action === 'approve' ? 'approved' : action === 'reject' ? 'rejected' : 'deleted';
+            actionMessage = hook.triggered
+              ? `Comment ${verb}. Site rebuild triggered on Vercel.`
+              : `Comment ${verb}. (${hook.reason ?? 'Rebuild hook skipped.'})`;
+          }
+        }
+      } catch (err) {
+        console.error(
+          '[admin/comments] Action error:',
+          err instanceof Error ? err.message : 'unknown error'
+        );
+        actionError = 'Unable to process action. Check server configuration.';
+      }
+    }
+  }
+
+  // Load comments & counts using explicit public-safe columns
+  try {
+    const supabase = getSupabaseServiceClient();
+    const { data, error } = await supabase
+      .from('comments')
+      .select('id, post_slug, name, body, status, created_at')
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      console.error('[admin/comments] Fetch error:', error.message);
+      dbError = 'Failed to load comments from Supabase.';
+    } else {
+      const allRows = (data as AdminCommentRow[]) || [];
+      for (const row of allRows) {
+        if (row.status === 'pending' || row.status === 'approved' || row.status === 'rejected') {
+          counts[row.status] += 1;
+        }
+      }
+      comments = allRows.filter((row) => row.status === activeTab);
+    }
+  } catch (err) {
+    dbError =
+      err instanceof Error
+        ? err.message
+        : 'Supabase environment variables are not configured yet.';
+  }
+}
+---
+
+<!doctype html>
+<html lang="en" data-theme="dark" class="dark">
+  <head>
+    <!-- Dark mode default -->
+    <script is:inline>
+      (function () {
+        const theme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', theme);
+        document.documentElement.classList.toggle('dark', theme === 'dark');
+        document.documentElement.classList.toggle('light', theme === 'light');
+      })();
+    </script>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Comment Moderation — aziznabil Admin</title>
+  </head>
+  <body class="admin-body">
+    {
+      !auth.ok ? (
+        <main class="auth-gate">
+          <div class="surface-card auth-card">
+            <div class="auth-badge">ADMIN · {auth.status}</div>
+            <h1>Authentication Required</h1>
+            <p class="auth-message">{auth.error}</p>
+            <div class="auth-actions">
+              <a href="/keystatic" class="btn-primary">Sign in via Keystatic</a>
+              <a href="/" class="btn-ghost">Back to Site</a>
+            </div>
+          </div>
+        </main>
+      ) : (
+        <div class="admin-shell">
+          <!-- Sidebar -->
+          <aside class="admin-sidebar" aria-label="Admin navigation">
+            <div class="sidebar-top">
+              <div class="sidebar-brand">
+                <a href="/admin/comments" class="brand-link">aziznabil</a>
+                <span class="admin-pill">Admin</span>
+              </div>
+
+              <nav class="sidebar-nav">
+                <a href="/keystatic" class="sidebar-link">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                    <path d="M18.375 2.625a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4Z" />
+                  </svg>
+                  <span>Create Post</span>
+                </a>
+
+                <a href="/keystatic/singleton/about" class="sidebar-link">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+                    <circle cx="12" cy="7" r="4" />
+                  </svg>
+                  <span>Edit About</span>
+                </a>
+
+                <a href="/admin/comments" class="sidebar-link active" aria-current="page">
+                  <span class="sidebar-link-main">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                    </svg>
+                    <span>Comment Moderation</span>
+                  </span>
+                  <span class="sidebar-badge">{counts.pending}</span>
+                </a>
+              </nav>
+            </div>
+
+            <div class="sidebar-bottom">
+              <div class="session-card">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="gh-icon">
+                  <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
+                </svg>
+                <span class="session-text">
+                  Signed in as <strong>@{auth.username}</strong> via GitHub
+                </span>
+              </div>
+
+              <a href="/" class="live-site-link" target="_blank" rel="noopener noreferrer">
+                <span>View Live Site</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                  <polyline points="15 3 21 3 21 9" />
+                  <line x1="10" x2="21" y1="14" y2="3" />
+                </svg>
+              </a>
+            </div>
+          </aside>
+
+          <!-- Main Moderation Panel -->
+          <main class="admin-main">
+            <header class="admin-header">
+              <h1>Comment Moderation</h1>
+              <p class="admin-subtitle">
+                Review, approve, or reject reader comments before they appear on the site.
+              </p>
+            </header>
+
+            {actionMessage && <div class="notice notice-success" role="status">{actionMessage}</div>}
+            {actionError && <div class="notice notice-error" role="alert">{actionError}</div>}
+            {dbError && <div class="notice notice-error" role="alert">{dbError}</div>}
+
+            <!-- Status Filter Tabs -->
+            <nav class="status-tabs" aria-label="Comment status filter">
+              <a
+                href="/admin/comments?status=pending"
+                class:list={['tab-link', { active: activeTab === 'pending' }]}
+                aria-current={activeTab === 'pending' ? 'page' : undefined}
+              >
+                Pending ({counts.pending})
+              </a>
+              <a
+                href="/admin/comments?status=approved"
+                class:list={['tab-link', { active: activeTab === 'approved' }]}
+                aria-current={activeTab === 'approved' ? 'page' : undefined}
+              >
+                Approved ({counts.approved})
+              </a>
+              <a
+                href="/admin/comments?status=rejected"
+                class:list={['tab-link', { active: activeTab === 'rejected' }]}
+                aria-current={activeTab === 'rejected' ? 'page' : undefined}
+              >
+                Rejected ({counts.rejected})
+              </a>
+            </nav>
+
+            <!-- Comments Queue -->
+            <section class="queue-list" aria-label="Comments queue">
+              {
+                comments.length === 0 ? (
+                  <div class="surface-card empty-queue">
+                    <p>No {activeTab} comments found.</p>
+                  </div>
+                ) : (
+                  comments.map((comment) => (
+                    <article class="surface-card mod-card">
+                      <div class="mod-meta">
+                        <div class="mod-author-row">
+                          <h2 class="mod-author">{comment.name}</h2>
+                          <span class="meta-dot" aria-hidden="true">•</span>
+                          <time class="label-text" datetime={comment.created_at}>
+                            {formatDisplayDate(comment.created_at, 'short')}
+                          </time>
+                        </div>
+                        <a href={`/posts/${comment.post_slug}`} class="mod-post-link label-text">
+                          On: {postTitleMap.get(comment.post_slug) || comment.post_slug}
+                        </a>
+                      </div>
+
+                      <p class="mod-body">{comment.body}</p>
+
+                      <div class="mod-actions">
+                        <div class="action-group">
+                          {comment.status !== 'approved' && (
+                            <form method="POST" action={`/admin/comments?status=${activeTab}`}>
+                              <input type="hidden" name="id" value={comment.id} />
+                              <input type="hidden" name="action" value="approve" />
+                              <button type="submit" class="btn-primary btn-sm">Approve</button>
+                            </form>
+                          )}
+                          {comment.status !== 'rejected' && (
+                            <form method="POST" action={`/admin/comments?status=${activeTab}`}>
+                              <input type="hidden" name="id" value={comment.id} />
+                              <input type="hidden" name="action" value="reject" />
+                              <button type="submit" class="btn-secondary btn-sm">Reject</button>
+                            </form>
+                          )}
+                        </div>
+
+                        <form method="POST" action={`/admin/comments?status=${activeTab}`} class="delete-form">
+                          <input type="hidden" name="id" value={comment.id} />
+                          <input type="hidden" name="action" value="delete" />
+                          <button type="submit" class="btn-delete btn-sm">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                              <path d="M3 6h18" />
+                              <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                              <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                            </svg>
+                            <span>Delete</span>
+                          </button>
+                        </form>
+                      </div>
+                    </article>
+                  ))
+                )
+              }
+            </section>
+          </main>
+        </div>
+      )
+    }
+
+    <script is:inline>
+      document.querySelectorAll('.delete-form').forEach(function (form) {
+        form.addEventListener('submit', function (e) {
+          if (!window.confirm('Permanently delete this comment?')) {
+            e.preventDefault();
+          }
+        });
+      });
+    </script>
+  </body>
+</html>
+
+<style>
+  .admin-body {
+    background-color: var(--color-bg);
+    color: var(--color-text);
+    min-height: 100vh;
+  }
+
+  /* Auth Gate */
+  .auth-gate {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+
+  .auth-card {
+    max-width: 460px;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    text-align: center;
+    align-items: center;
+  }
+
+  .auth-badge {
+    font-size: var(--font-size-label-sm);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 4px 10px;
+    border-radius: var(--rounded-full);
+    background-color: var(--color-surface-low);
+    color: var(--color-text-secondary);
+  }
+
+  .auth-message {
+    color: var(--color-text-secondary);
+    line-height: 1.6;
+  }
+
+  .auth-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 4px;
+  }
+
+  .btn-ghost {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px 20px;
+    border-radius: var(--rounded-md);
+    font-weight: 700;
+    font-size: var(--font-size-body);
+    color: var(--color-text);
+    background-color: var(--color-surface-low);
+    text-decoration: none;
+    transition: background-color 0.15s ease;
+  }
+
+  .btn-ghost:hover {
+    background-color: var(--color-surface-bright);
+    color: var(--color-text);
+  }
+
+  /* Shell Layout */
+  .admin-shell {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+
+  @media (min-width: 900px) {
+    .admin-shell {
+      flex-direction: row;
+    }
+  }
+
+  /* Sidebar */
+  .admin-sidebar {
+    width: 100%;
+    background-color: var(--color-surface-low);
+    border-bottom: 1px solid var(--color-border-subtle);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 24px;
+  }
+
+  @media (min-width: 900px) {
+    .admin-sidebar {
+      width: 264px;
+      flex-shrink: 0;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      border-bottom: none;
+      border-right: 1px solid var(--color-border-subtle);
+    }
+  }
+
+  .sidebar-top {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .sidebar-brand {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 8px 0;
+  }
+
+  .brand-link {
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--color-text);
+    text-decoration: none;
+  }
+
+  .admin-pill {
+    font-size: var(--font-size-label-sm);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding: 3px 8px;
+    border-radius: var(--rounded-full);
+    background-color: var(--color-surface);
+    color: var(--color-text-secondary);
+  }
+
+  .sidebar-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .sidebar-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: var(--rounded-md);
+    font-size: var(--font-size-body-sm);
+    font-weight: 600;
+    color: var(--color-text-secondary);
+    text-decoration: none;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
+  }
+
+  .sidebar-link-main {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .sidebar-link:not(.active) {
+    justify-content: flex-start;
+  }
+
+  .sidebar-link:hover {
+    background-color: var(--color-surface);
+    color: var(--color-text);
+  }
+
+  .sidebar-link.active {
+    background-color: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+
+  .sidebar-badge {
+    font-size: var(--font-size-label-sm);
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: var(--rounded-full);
+    background-color: rgba(255, 255, 255, 0.2);
+    color: var(--color-on-accent);
+  }
+
+  .sidebar-bottom {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-top: 16px;
+    border-top: 1px solid var(--color-border-subtle);
+  }
+
+  .session-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    background-color: var(--color-surface);
+    border-radius: var(--rounded-md);
+  }
+
+  .gh-icon {
+    color: var(--color-text-secondary);
+    flex-shrink: 0;
+  }
+
+  .session-text {
+    font-size: var(--font-size-label);
+    color: var(--color-text-secondary);
+    line-height: 1.35;
+  }
+
+  .session-text strong {
+    color: var(--color-text);
+  }
+
+  .live-site-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-radius: var(--rounded-md);
+    font-size: var(--font-size-body-sm);
+    font-weight: 600;
+    color: var(--color-text-secondary);
+    text-decoration: none;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
+  }
+
+  .live-site-link:hover {
+    background-color: var(--color-surface);
+    color: var(--color-text);
+  }
+
+  /* Main Panel */
+  .admin-main {
+    flex: 1;
+    width: 100%;
+    max-width: 960px;
+    padding: 32px 24px 48px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  @media (min-width: 900px) {
+    .admin-main {
+      padding: 40px 44px 64px;
+    }
+  }
+
+  .admin-header {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .admin-subtitle {
+    color: var(--color-text-secondary);
+  }
+
+  .notice {
+    padding: 12px 16px;
+    border-radius: var(--rounded-md);
+    font-size: var(--font-size-body-sm);
+  }
+
+  .notice-success {
+    background-color: var(--color-success-bg);
+    border: 1px solid var(--color-success-border);
+    color: var(--color-success-text);
+  }
+
+  .notice-error {
+    background-color: var(--color-error-bg);
+    border: 1px solid var(--color-error-border);
+    color: var(--color-error-text);
+  }
+
+  /* Tabs */
+  .status-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .tab-link {
+    padding: 8px 16px;
+    border-radius: var(--rounded-md);
+    font-size: var(--font-size-label);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--color-text-secondary);
+    text-decoration: none;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
+  }
+
+  .tab-link:hover {
+    background-color: var(--color-surface);
+    color: var(--color-text);
+  }
+
+  .tab-link.active {
+    background-color: var(--color-surface);
+    color: var(--color-text);
+  }
+
+  /* Queue Cards */
+  .queue-list {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .empty-queue {
+    text-align: center;
+    color: var(--color-text-secondary);
+    padding: 40px 24px;
+  }
+
+  .mod-card {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .mod-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  @media (min-width: 640px) {
+    .mod-meta {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+    }
+  }
+
+  .mod-author-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .mod-author {
+    font-size: var(--font-size-h3);
+    font-weight: 600;
+  }
+
+  .meta-dot {
+    color: var(--color-text-muted);
+  }
+
+  .mod-post-link {
+    color: var(--color-text-secondary);
+    text-decoration: none;
+  }
+
+  .mod-post-link:hover {
+    color: var(--color-accent);
+  }
+
+  .mod-body {
+    color: var(--color-text);
+    line-height: 1.65;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .mod-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 4px;
+  }
+
+  .action-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .btn-sm {
+    padding: 10px 18px;
+    font-size: var(--font-size-body-sm);
+    font-weight: 700;
+    border-radius: var(--rounded-md);
+    border: none;
+    cursor: pointer;
+    font-family: var(--font-body);
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease,
+      transform 0.1s ease;
+  }
+
+  .btn-sm:active {
+    transform: scale(0.98);
+  }
+
+  .btn-secondary {
+    background-color: var(--color-surface-bright);
+    color: var(--color-text);
+  }
+
+  .btn-secondary:hover {
+    background-color: var(--color-surface-low);
+  }
+
+  .btn-delete {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: transparent;
+    color: var(--color-text-secondary);
+  }
+
+  .btn-delete:hover {
+    background-color: var(--color-error-bg);
+    color: var(--color-error-text);
+  }
+</style>

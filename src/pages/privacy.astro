@@ -1,0 +1,111 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="Privacy Policy">
+  <article class="reading-container privacy-page">
+    <header class="privacy-header">
+      <p class="label-text eyebrow">Legal &amp; Data Protection</p>
+      <h1>Privacy Policy</h1>
+      <p class="label-text">Effective November 19, 2026</p>
+    </header>
+
+    <section class="surface-card privacy-section">
+      <h2>01. Cookies &amp; Tracking</h2>
+      <p>
+        This website does <strong>not</strong> use tracking cookies, marketing beacons, or
+        third-party advertising scripts. Your reading activity stays completely private.
+      </p>
+    </section>
+
+    <section class="surface-card privacy-section">
+      <h2>02. Comment Data</h2>
+      <p>When you submit a comment on an article, the following fields are collected:</p>
+      <ul>
+        <li>
+          <strong>Name:</strong> Displayed publicly alongside your approved comment.
+        </li>
+        <li>
+          <strong>Email Address:</strong> Kept strictly private on server-side storage. It is
+          <strong>never</strong> rendered in HTML, <strong>never</strong> exposed in public APIs,
+          and <strong>never</strong> shared with third parties.
+        </li>
+        <li>
+          <strong>Comment Body:</strong> Reviewed by the author before being published into static
+          HTML.
+        </li>
+      </ul>
+    </section>
+
+    <section class="surface-card privacy-section">
+      <h2>03. IP Hashing &amp; Anti-Spam</h2>
+      <p>
+        To prevent spam floods, your IP address is salted and hashed with <code>SHA-256</code> on
+        the server during submission. Raw IP addresses are never stored. The hash is used solely to
+        enforce temporary rate limits (maximum 3 comments per 10 minutes) and cannot be reversed into
+        your original IP.
+      </p>
+    </section>
+
+    <section class="surface-card privacy-section">
+      <h2>04. Data Removal</h2>
+      <p>
+        If you would like to remove a comment you previously posted, please reach out citing your
+        comment name and submission date.
+      </p>
+    </section>
+  </article>
+</BaseLayout>
+
+<style>
+  .privacy-page {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+  }
+
+  .privacy-header {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-bottom: var(--space-sm);
+  }
+
+  .eyebrow {
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .privacy-section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    color: var(--color-text-secondary);
+    line-height: 1.65;
+  }
+
+  .privacy-section h2 {
+    font-size: var(--font-size-h3);
+    color: var(--color-text);
+  }
+
+  .privacy-section strong {
+    color: var(--color-text);
+  }
+
+  .privacy-section ul {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-left: 20px;
+  }
+
+  .privacy-section code {
+    font-family: var(--font-mono);
+    font-size: 0.86em;
+    background-color: var(--color-surface-low);
+    color: var(--color-text);
+    padding: 2px 6px;
+    border-radius: var(--rounded-sm);
+  }
+</style>

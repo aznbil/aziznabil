@@ -1,0 +1,229 @@
+---
+import { strings } from '../lib/strings';
+
+/**
+ * Client-side comment submission form with honeypot and render timestamp.
+ */
+
+interface Props {
+  postSlug: string;
+}
+
+const { postSlug } = Astro.props;
+---
+
+<div class="comment-form-wrapper" id="comment-form-wrapper">
+  <form id="comment-form" class="comment-form" novalidate>
+    <input type="hidden" name="post_slug" value={postSlug} />
+    <input type="hidden" name="_ts" id="form-ts" value="" />
+
+    <!-- Honeypot field -->
+    <div class="hp-field" aria-hidden="true" tabindex="-1">
+      <label for="_hp">Leave this empty</label>
+      <input type="text" name="_hp" id="_hp" autocomplete="off" tabindex="-1" />
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label for="comment-name" class="field-label">{strings.nameLabel}</label>
+        <input
+          type="text"
+          id="comment-name"
+          name="name"
+          required
+          minlength="1"
+          maxlength="50"
+          placeholder="Your name"
+          autocomplete="name"
+        />
+      </div>
+
+      <div class="form-group">
+        <label for="comment-email" class="field-label">{strings.emailLabel}</label>
+        <input
+          type="email"
+          id="comment-email"
+          name="email"
+          required
+          maxlength="254"
+          placeholder="you@example.com"
+          autocomplete="email"
+        />
+        <span class="field-hint">{strings.emailHint}</span>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label for="comment-body" class="field-label">{strings.bodyLabel}</label>
+      <textarea
+        id="comment-body"
+        name="body"
+        required
+        minlength="2"
+        maxlength="2000"
+        rows="4"
+        placeholder="Share your thoughts..."
+      ></textarea>
+    </div>
+
+    <div class="form-footer">
+      <button type="submit" class="btn-primary" id="submit-btn">
+        {strings.submitComment}
+      </button>
+    </div>
+  </form>
+
+  <!-- Status messages -->
+  <div id="form-status" class="form-status" role="alert" aria-live="polite"></div>
+</div>
+
+<style>
+  .comment-form-wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+  }
+
+  .comment-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+  }
+
+  /* Honeypot: visually hidden but reachable by bots */
+  .hp-field {
+    position: absolute;
+    left: -9999px;
+    top: -9999px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    opacity: 0;
+  }
+
+  .form-row {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--space-md);
+  }
+
+  @media (min-width: 640px) {
+    .form-row {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .field-label {
+    font-family: var(--font-body);
+    font-size: var(--font-size-label);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-text-secondary);
+  }
+
+  .field-hint {
+    font-size: 0.8rem;
+    color: var(--color-text-muted);
+  }
+
+  .form-group input,
+  .form-group textarea {
+    width: 100%;
+  }
+
+  .form-group textarea {
+    resize: vertical;
+    min-height: 112px;
+  }
+
+  .form-footer {
+    display: flex;
+    align-items: center;
+    padding-top: 4px;
+  }
+
+  .form-status {
+    padding: 12px 16px;
+    border-radius: var(--rounded-md);
+    display: none;
+    font-size: var(--font-size-body-sm);
+    font-family: var(--font-body);
+  }
+
+  .form-status.success {
+    display: block;
+    background-color: var(--color-success-bg);
+    border: 1px solid var(--color-success-border);
+    color: var(--color-success-text);
+  }
+
+  .form-status.error {
+    display: block;
+    background-color: var(--color-error-bg);
+    border: 1px solid var(--color-error-border);
+    color: var(--color-error-text);
+  }
+</style>
+
+<script is:inline>
+  (function () {
+    // Record render timestamp for minimum submission delay check
+    var tsField = document.getElementById('form-ts');
+    if (tsField) {
+      tsField.value = String(Date.now());
+    }
+
+    var form = document.getElementById('comment-form');
+    var statusEl = document.getElementById('form-status');
+    var submitBtn = document.getElementById('submit-btn');
+
+    if (!form || !statusEl || !submitBtn) return;
+
+    form.addEventListener('submit', async function (e) {
+      e.preventDefault();
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Posting...';
+      statusEl.className = 'form-status';
+      statusEl.textContent = '';
+
+      var formData = new FormData(form);
+      var payload = {};
+      formData.forEach(function (value, key) {
+        payload[key] = value;
+      });
+
+      try {
+        var res = await fetch('/api/comments', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        var data = await res.json();
+
+        if (data.ok) {
+          statusEl.className = 'form-status success';
+          statusEl.textContent = 'Thank you! Your comment has been submitted for moderation.';
+          form.reset();
+          if (tsField) tsField.value = String(Date.now());
+        } else {
+          statusEl.className = 'form-status error';
+          statusEl.textContent = data.error || 'Submission failed. Please try again.';
+        }
+      } catch {
+        statusEl.className = 'form-status error';
+        statusEl.textContent = 'Network error. Please check your connection and try again.';
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Post Comment';
+      }
+    });
+  })();
+</script>

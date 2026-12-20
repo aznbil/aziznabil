@@ -1,0 +1,541 @@
+@import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Nunito:ital,wght@0,400;0,600;0,700;1,400&family=Outfit:wght@600;700;800&display=swap");
+
+/* Design tokens */
+
+:root,
+html[data-theme="dark"],
+html.dark {
+  /* Dark mode (default) */
+  --color-bg: #1e1f22;
+  --color-header-bg: rgba(30, 31, 34, 0.82);
+  --color-surface: #2b2d31;
+  --color-surface-low: #1a1b1e;
+  --color-surface-lowest: #0d0e11;
+  --color-surface-bright: #38393c;
+
+  /* Text Hierarchy */
+  --color-text: #f2f3f5;
+  --color-text-prose: #e3e5e8;
+  --color-text-secondary: #b5bac1;
+  --color-text-muted: #949ba4;
+
+  /* Accent (Blurple — single primary action per screen) */
+  --color-accent: #5865f2;
+  --color-accent-hover: #4752c4;
+  --color-on-accent: #ffffff;
+
+  /* Frosted Glass Post Card */
+  --color-glass-bg: rgba(65, 68, 74, 0.55);
+  --color-glass-bg-hover: rgba(72, 76, 84, 0.68);
+  --color-glass-border: rgba(255, 255, 255, 0.12);
+  --color-glass-border-hover: rgba(255, 255, 255, 0.22);
+  --color-glass-highlight: inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+
+  /* Inputs, Code & Borders */
+  --color-input-bg: #1a1b1e;
+  --color-border: rgba(255, 255, 255, 0.1);
+  --color-border-subtle: rgba(255, 255, 255, 0.07);
+  --color-code-bg: #1a1b1e;
+  --color-code-header: #232428;
+  --color-tag-bg: #1a1b1e;
+  --color-tag-bg-hover: #38393c;
+
+  /* Status */
+  --color-success-bg: rgba(88, 101, 242, 0.12);
+  --color-success-border: #5865f2;
+  --color-success-text: #c9cdfb;
+  --color-error-bg: rgba(237, 66, 69, 0.12);
+  --color-error-border: #ed4245;
+  --color-error-text: #ffb4ab;
+}
+
+html[data-theme="light"],
+html.light {
+  /* Opt-in Light Mode (balanced neutral palette pairing with #5865F2 accent) */
+  --color-bg: #f6f7f9;
+  --color-header-bg: rgba(246, 247, 249, 0.85);
+  --color-surface: #ffffff;
+  --color-surface-low: #eceef2;
+  --color-surface-lowest: #e3e6ec;
+  --color-surface-bright: #e9ecf1;
+
+  --color-text: #1e1f22;
+  --color-text-prose: #2b2d31;
+  --color-text-secondary: #4b525e;
+  --color-text-muted: #646c7a;
+
+  --color-accent: #5865f2;
+  --color-accent-hover: #4752c4;
+  --color-on-accent: #ffffff;
+
+  --color-glass-bg: rgba(255, 255, 255, 0.78);
+  --color-glass-bg-hover: rgba(255, 255, 255, 0.94);
+  --color-glass-border: rgba(30, 31, 34, 0.1);
+  --color-glass-border-hover: rgba(88, 101, 242, 0.35);
+  --color-glass-highlight: inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
+
+  --color-input-bg: #f0f2f5;
+  --color-border: rgba(30, 31, 34, 0.12);
+  --color-border-subtle: rgba(30, 31, 34, 0.08);
+  --color-code-bg: #1e1f22;
+  --color-code-header: #26282c;
+  --color-tag-bg: #eceef2;
+  --color-tag-bg-hover: #dfe3ea;
+
+  --color-success-bg: rgba(88, 101, 242, 0.1);
+  --color-success-border: #5865f2;
+  --color-success-text: #3c45a5;
+  --color-error-bg: rgba(218, 55, 60, 0.08);
+  --color-error-border: #da373c;
+  --color-error-text: #b3262b;
+}
+
+:root {
+  /* Typography */
+  --font-display: "Outfit", system-ui, -apple-system, sans-serif;
+  --font-body: "Nunito", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --font-size-display: 4.25rem;
+  --font-size-h1: 2.25rem;
+  --font-size-h1-mobile: 1.75rem;
+  --font-size-h2: 1.5rem;
+  --font-size-h3: 1.25rem;
+  --font-size-body-lg: 1.125rem;
+  --font-size-body: 0.98rem;
+  --font-size-body-sm: 0.875rem;
+  --font-size-label: 0.72rem;
+  --font-size-label-sm: 0.6875rem;
+
+  /* Spacing */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 32px;
+  --space-xl: 48px;
+
+  /* Border Radii */
+  --rounded-sm: 6px;
+  --rounded-md: 10px;
+  --rounded-lg: 16px;
+  --rounded-full: 9999px;
+
+  /* Layout Widths */
+  --width-shell: 1024px;
+  --width-reading: 720px;
+}
+
+/* ==============================================================================
+   BASE RESET & TYPOGRAPHY
+   ============================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-family: var(--font-body);
+  font-size: 16px;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-body);
+  font-size: var(--font-size-body);
+  overflow-x: hidden;
+}
+
+::selection {
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-display);
+  color: var(--color-text);
+  letter-spacing: -0.02em;
+}
+
+h1 {
+  font-size: var(--font-size-h1-mobile);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+@media (min-width: 640px) {
+  h1 {
+    font-size: var(--font-size-h1);
+    line-height: 1.2;
+  }
+}
+
+h2 {
+  font-size: var(--font-size-h2);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+h3 {
+  font-size: var(--font-size-h3);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+a {
+  color: var(--color-text);
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+a:hover {
+  color: var(--color-accent);
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* ==============================================================================
+   SHARED UTILITY CLASSES
+   ============================================================================== */
+
+.shell-container {
+  width: 100%;
+  max-width: var(--width-shell);
+  margin: 0 auto;
+  padding-inline: 24px;
+}
+
+.reading-container {
+  width: 100%;
+  max-width: var(--width-reading);
+  margin: 0 auto;
+  padding-inline: 24px;
+}
+
+@media (max-width: 639px) {
+  .shell-container,
+  .reading-container {
+    padding-inline: 16px;
+  }
+}
+
+.label-text {
+  font-family: var(--font-body);
+  font-size: var(--font-size-label);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+}
+
+/* Tonal surface card */
+.surface-card {
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  border-radius: var(--rounded-lg);
+  padding: 24px;
+}
+
+/* Frosted-glass post card */
+.glass-card {
+  background-color: var(--color-glass-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--color-glass-border);
+  box-shadow: var(--color-glass-highlight);
+  border-radius: var(--rounded-lg);
+  padding: 24px;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.glass-card:hover {
+  background-color: var(--color-glass-bg-hover);
+  border-color: var(--color-glass-border-hover);
+}
+
+/* Primary CTA Button (Blurple #5865F2 — single primary action per view) */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+  font-family: var(--font-body);
+  font-size: var(--font-size-body);
+  font-weight: 700;
+  padding: 12px 20px;
+  border: none;
+  border-radius: var(--rounded-md);
+  text-decoration: none;
+  cursor: pointer;
+  line-height: 1.2;
+  transition:
+    background-color 0.15s ease,
+    transform 0.1s ease,
+    opacity 0.15s ease;
+}
+
+.btn-primary:hover {
+  background-color: var(--color-accent-hover);
+  color: var(--color-on-accent);
+}
+
+.btn-primary:active {
+  transform: scale(0.98);
+}
+
+.btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Tag pill */
+.tag-pill {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  font-family: var(--font-body);
+  font-size: var(--font-size-label);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  background-color: var(--color-tag-bg);
+  color: var(--color-text-secondary);
+  padding: 4px 10px;
+  border-radius: var(--rounded-sm);
+  text-decoration: none;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.tag-pill:hover {
+  background-color: var(--color-tag-bg-hover);
+  color: var(--color-text);
+}
+
+/* Form controls */
+input,
+textarea,
+select {
+  font-family: var(--font-body);
+  font-size: var(--font-size-body);
+  background-color: var(--color-input-bg);
+  color: var(--color-text);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--rounded-md);
+  padding: 12px 16px;
+  outline: none;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--color-text-muted);
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px rgba(88, 101, 242, 0.25);
+}
+
+/* ==============================================================================
+   ACCESSIBILITY PREFERENCES (font size, CVD palettes, high contrast, spacing, motion)
+   ============================================================================== */
+
+html[data-a11y-font="lg"] {
+  font-size: 18.5px;
+}
+
+html[data-a11y-font="xl"] {
+  font-size: 21px;
+}
+
+/* Red-Green Color Vision Deficiency (Protanopia / Deuteranopia):
+   Blue + Amber/Orange palette with clear status distinction */
+html[data-a11y-color="deuteranopia"] {
+  --color-accent: #3b82f6;
+  --color-accent-hover: #2563eb;
+  --color-on-accent: #ffffff;
+  --color-success-bg: rgba(59, 130, 246, 0.14);
+  --color-success-border: #3b82f6;
+  --color-success-text: #93c5fd;
+  --color-error-bg: rgba(245, 158, 11, 0.14);
+  --color-error-border: #f59e0b;
+  --color-error-text: #fcd34d;
+}
+
+html.light[data-a11y-color="deuteranopia"] {
+  --color-accent: #1d4ed8;
+  --color-accent-hover: #1e40af;
+  --color-success-text: #1e40af;
+  --color-error-border: #d97706;
+  --color-error-text: #92400e;
+}
+
+/* Blue-Yellow Color Vision Deficiency (Tritanopia):
+   Rose/Crimson + Cyan/Teal palette */
+html[data-a11y-color="tritanopia"] {
+  --color-accent: #f43f5e;
+  --color-accent-hover: #e11d48;
+  --color-on-accent: #ffffff;
+  --color-success-bg: rgba(6, 182, 212, 0.14);
+  --color-success-border: #06b6d4;
+  --color-success-text: #67e8f9;
+  --color-error-bg: rgba(244, 63, 94, 0.14);
+  --color-error-border: #f43f5e;
+  --color-error-text: #fda4af;
+}
+
+html.light[data-a11y-color="tritanopia"] {
+  --color-accent: #be123c;
+  --color-accent-hover: #9f1239;
+  --color-success-border: #0e7490;
+  --color-success-text: #155e75;
+  --color-error-border: #be123c;
+  --color-error-text: #881337;
+}
+
+/* High Contrast Mode (Low Vision) */
+html[data-a11y-color="high-contrast"] {
+  --color-bg: #000000;
+  --color-header-bg: #000000;
+  --color-surface: #0a0a0a;
+  --color-surface-low: #000000;
+  --color-surface-lowest: #000000;
+  --color-surface-bright: #1a1a1a;
+  --color-text: #ffffff;
+  --color-text-prose: #ffffff;
+  --color-text-secondary: #f0f0f0;
+  --color-text-muted: #d4d4d4;
+  --color-accent: #ffd43b;
+  --color-accent-hover: #fcc419;
+  --color-on-accent: #000000;
+  --color-glass-bg: #0a0a0a;
+  --color-glass-bg-hover: #141414;
+  --color-glass-border: #ffffff;
+  --color-glass-border-hover: #ffd43b;
+  --color-glass-highlight: none;
+  --color-input-bg: #000000;
+  --color-border: #ffffff;
+  --color-border-subtle: #ffffff;
+  --color-tag-bg: #141414;
+  --color-tag-bg-hover: #262626;
+  --color-success-bg: #000000;
+  --color-success-border: #ffd43b;
+  --color-success-text: #ffd43b;
+  --color-error-bg: #000000;
+  --color-error-border: #ff8787;
+  --color-error-text: #ff8787;
+}
+
+html.light[data-a11y-color="high-contrast"] {
+  --color-bg: #ffffff;
+  --color-header-bg: #ffffff;
+  --color-surface: #ffffff;
+  --color-surface-low: #f5f5f5;
+  --color-surface-lowest: #eeeeee;
+  --color-surface-bright: #e6e6e6;
+  --color-text: #000000;
+  --color-text-prose: #000000;
+  --color-text-secondary: #111111;
+  --color-text-muted: #222222;
+  --color-accent: #0033cc;
+  --color-accent-hover: #002299;
+  --color-on-accent: #ffffff;
+  --color-glass-bg: #ffffff;
+  --color-glass-bg-hover: #f5f5f5;
+  --color-glass-border: #000000;
+  --color-glass-border-hover: #0033cc;
+  --color-input-bg: #ffffff;
+  --color-border: #000000;
+  --color-border-subtle: #000000;
+  --color-tag-bg: #f0f0f0;
+  --color-tag-bg-hover: #e0e0e0;
+  --color-success-bg: #ffffff;
+  --color-success-border: #0033cc;
+  --color-success-text: #0033cc;
+  --color-error-bg: #ffffff;
+  --color-error-border: #b00020;
+  --color-error-text: #b00020;
+}
+
+html[data-a11y-color="high-contrast"] .surface-card,
+html[data-a11y-color="high-contrast"] .glass-card,
+html[data-a11y-color="high-contrast"] .tag-pill,
+html[data-a11y-color="high-contrast"] input,
+html[data-a11y-color="high-contrast"] textarea {
+  border: 1.5px solid var(--color-border);
+}
+
+html[data-a11y-color="high-contrast"] a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Readable Spacing (Dyslexia-friendly letter, word, and line spacing) */
+html[data-a11y-spacing="true"] body {
+  letter-spacing: 0.025em;
+  word-spacing: 0.08em;
+  line-height: 1.8;
+}
+
+html[data-a11y-spacing="true"] .post-body,
+html[data-a11y-spacing="true"] .about-body,
+html[data-a11y-spacing="true"] .comment-body {
+  line-height: 1.9;
+}
+
+/* Reduce Motion */
+html[data-a11y-motion="reduce"] *,
+html[data-a11y-motion="reduce"] *::before,
+html[data-a11y-motion="reduce"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* Hide Google Translate default top banner & tooltip artifacts */
+.goog-te-banner-frame,
+iframe.goog-te-banner-frame,
+.VIpgJd-ZVi9od-ORHb-OEVmcd,
+#goog-gt-tt {
+  display: none !important;
+}
+
+body {
+  top: 0 !important;
+}

@@ -1,0 +1,108 @@
+---
+import type { ApprovedComment } from '../lib/supabase';
+import { formatDisplayDate } from '../lib/posts';
+
+/**
+ * Renders approved comments baked into static HTML at build time.
+ * Comment body is rendered as escaped plain text ({comment.body}) to prevent XSS.
+ */
+
+interface Props {
+  comments: ApprovedComment[];
+}
+
+const { comments } = Astro.props;
+
+function getInitial(name: string): string {
+  const trimmed = name.trim();
+  return trimmed ? trimmed[0].toUpperCase() : '?';
+}
+---
+
+<div class="comment-list">
+  {
+    comments.length === 0 ? (
+      <p class="no-comments">No comments yet. Be the first to share your thoughts.</p>
+    ) : (
+      comments.map((comment) => (
+        <article class="comment-card surface-card" id={`comment-${comment.id}`}>
+          <div class="comment-header">
+            <div class="comment-author-wrap">
+              <span class="comment-avatar" aria-hidden="true">
+                {getInitial(comment.name)}
+              </span>
+              <span class="comment-author">{comment.name}</span>
+            </div>
+            <time class="label-text" datetime={comment.created_at}>
+              {formatDisplayDate(comment.created_at, 'short')}
+            </time>
+          </div>
+          <p class="comment-body">{comment.body}</p>
+        </article>
+      ))
+    )
+  }
+</div>
+
+<style>
+  .comment-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+  }
+
+  .no-comments {
+    font-size: var(--font-size-body-sm);
+    color: var(--color-text-secondary);
+  }
+
+  .comment-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    border-left: 3px solid var(--color-accent);
+  }
+
+  .comment-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-sm);
+  }
+
+  .comment-author-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .comment-avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: var(--rounded-full);
+    background-color: var(--color-surface-low);
+    color: var(--color-text);
+    font-family: var(--font-display);
+    font-size: 0.85rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .comment-author {
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--color-text);
+  }
+
+  .comment-body {
+    color: var(--color-text-prose);
+    font-size: var(--font-size-body);
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+</style>
