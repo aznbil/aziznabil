@@ -1,15 +1,17 @@
 import { config, fields, collection, singleton } from "@keystatic/core";
 
+const githubRepo = (import.meta.env.PUBLIC_KEYSTATIC_GITHUB_REPO ||
+  "aznbil/aziznabil") as `${string}/${string}`;
+
 export default config({
-  storage:
-    process.env.NODE_ENV === "production" && process.env.KEYSTATIC_GITHUB_REPO
-      ? {
-          kind: "github",
-          repo: process.env.KEYSTATIC_GITHUB_REPO as `${string}/${string}`,
-        }
-      : {
-          kind: "local",
-        },
+  storage: import.meta.env.PROD
+    ? {
+        kind: "github",
+        repo: githubRepo,
+      }
+    : {
+        kind: "local",
+      },
   collections: {
     posts: collection({
       label: "Posts",
