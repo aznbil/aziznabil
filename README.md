@@ -1,4 +1,4 @@
-# aziznabil
+# [aziznabil](https://aziznabil.vercel.app/)
 
 A minimal, single-author personal blog built with **Markdown in Git** as the source of truth for posts, **Keystatic** for browser-based authoring, and **Supabase** strictly for moderated reader comments — designed to run on `$0/month` free-tier infrastructure.
 
