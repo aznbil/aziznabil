@@ -1,23 +1,22 @@
 ---
-// AccessibilityMenu.astro — Client-side accessibility controls persisted in localStorage
+// Floating accessibility widget anchored to the right edge (vertically draggable)
 ---
 
-<div class="a11y-root">
+<div class="a11y-float notranslate" id="a11y-root">
   <button
     type="button"
     id="a11y-trigger"
     class="a11y-trigger-btn"
-    aria-label="Accessibility settings"
+    aria-label="Accessibility settings (drag vertically to reposition)"
     aria-expanded="false"
     aria-controls="a11y-panel"
     aria-haspopup="dialog"
-    title="Accessibility settings"
+    title="Accessibility settings (drag up/down)"
   >
-    <!-- Universal accessibility person icon -->
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      width="19"
-      height="19"
+      width="20"
+      height="20"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -35,7 +34,7 @@
 
   <div
     id="a11y-panel"
-    class="a11y-panel hidden"
+    class="a11y-panel hidden open-up"
     role="dialog"
     aria-label="Accessibility settings"
   >
@@ -75,22 +74,12 @@
 
     <!-- Toggles -->
     <div class="a11y-toggles">
-      <button
-        type="button"
-        id="a11y-spacing"
-        class="a11y-toggle-row"
-        aria-pressed="false"
-      >
+      <button type="button" id="a11y-spacing" class="a11y-toggle-row" aria-pressed="false">
         <span>Readable Spacing</span>
         <span class="a11y-pill">OFF</span>
       </button>
 
-      <button
-        type="button"
-        id="a11y-motion"
-        class="a11y-toggle-row"
-        aria-pressed="false"
-      >
+      <button type="button" id="a11y-motion" class="a11y-toggle-row" aria-pressed="false">
         <span>Reduce Motion</span>
         <span class="a11y-pill">OFF</span>
       </button>
@@ -99,36 +88,54 @@
 </div>
 
 <style>
-  .a11y-root {
-    position: relative;
+  .a11y-float {
+    position: fixed;
+    right: 20px;
+    bottom: 24px;
+    z-index: 60;
     display: inline-flex;
     align-items: center;
   }
 
   .a11y-trigger-btn {
-    background: transparent;
-    border: none;
-    color: var(--color-text-secondary);
-    padding: 8px;
-    border-radius: var(--rounded-md);
-    cursor: pointer;
+    width: 46px;
+    height: 46px;
+    border-radius: var(--rounded-full);
+    background-color: var(--color-surface);
+    color: var(--color-text);
+    border: 1.5px solid var(--color-border);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     transition:
       background-color 0.15s ease,
-      color 0.15s ease;
+      border-color 0.15s ease,
+      color 0.15s ease,
+      transform 0.15s ease;
   }
 
-  .a11y-trigger-btn:hover,
+  .a11y-trigger-btn:hover {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+
   .a11y-trigger-btn[aria-expanded='true'] {
-    background-color: var(--color-surface);
-    color: var(--color-text);
+    background-color: var(--color-accent);
+    border-color: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+
+  .a11y-trigger-btn.dragging {
+    cursor: grabbing;
+    transform: scale(1.06);
   }
 
   .a11y-panel {
     position: absolute;
-    top: calc(100% + 10px);
     right: 0;
     width: 288px;
     max-width: calc(100vw - 32px);
@@ -136,11 +143,21 @@
     border: 1px solid var(--color-border);
     border-radius: var(--rounded-lg);
     padding: 16px;
-    z-index: 60;
+    z-index: 65;
     display: flex;
     flex-direction: column;
     gap: 14px;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+  }
+
+  .a11y-panel.open-up {
+    bottom: calc(100% + 12px);
+    top: auto;
+  }
+
+  .a11y-panel.open-down {
+    top: calc(100% + 12px);
+    bottom: auto;
   }
 
   .a11y-panel.hidden {
@@ -279,8 +296,10 @@
 <script is:inline>
   (function () {
     const STORAGE_KEY = 'a11y-prefs';
+    const POS_KEY = 'a11y-pos-y';
     const defaults = { font: 'normal', color: 'default', spacing: false, motion: false };
 
+    const floatRoot = document.getElementById('a11y-root');
     const trigger = document.getElementById('a11y-trigger');
     const panel = document.getElementById('a11y-panel');
     const resetBtn = document.getElementById('a11y-reset');
@@ -289,7 +308,102 @@
     const fontBtns = Array.from(document.querySelectorAll('[data-font]'));
     const colorBtns = Array.from(document.querySelectorAll('[data-color]'));
 
-    if (!trigger || !panel) return;
+    if (!floatRoot || !trigger || !panel) return;
+
+    function clampTop(y) {
+      const margin = 16;
+      const maxTop = Math.max(margin, window.innerHeight - trigger.offsetHeight - margin);
+      return Math.min(Math.max(margin, y), maxTop);
+    }
+
+    function updatePanelDirection() {
+      const rect = trigger.getBoundingClientRect();
+      const inLowerHalf = rect.top + rect.height / 2 > window.innerHeight / 2;
+      panel.classList.toggle('open-up', inLowerHalf);
+      panel.classList.toggle('open-down', !inLowerHalf);
+    }
+
+    function applyVerticalPos(y) {
+      const clamped = clampTop(y);
+      floatRoot.style.top = clamped + 'px';
+      floatRoot.style.bottom = 'auto';
+      updatePanelDirection();
+      return clamped;
+    }
+
+    // Restore saved vertical position
+    try {
+      const savedY = localStorage.getItem(POS_KEY);
+      if (savedY !== null) {
+        const parsedY = parseFloat(savedY);
+        if (!Number.isNaN(parsedY)) {
+          applyVerticalPos(parsedY);
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+
+    // Re-clamp on viewport resize
+    window.addEventListener('resize', function () {
+      if (floatRoot.style.top) {
+        const currentY = parseFloat(floatRoot.style.top);
+        if (!Number.isNaN(currentY)) {
+          applyVerticalPos(currentY);
+        }
+      } else {
+        updatePanelDirection();
+      }
+    });
+
+    // Vertical drag along right edge
+    let isPointerDown = false;
+    let didDrag = false;
+    let suppressClick = false;
+    let startPointerY = 0;
+    let startTop = 0;
+
+    trigger.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      isPointerDown = true;
+      didDrag = false;
+      startPointerY = e.clientY;
+      startTop = floatRoot.getBoundingClientRect().top;
+      trigger.setPointerCapture(e.pointerId);
+    });
+
+    trigger.addEventListener('pointermove', function (e) {
+      if (!isPointerDown) return;
+      const deltaY = e.clientY - startPointerY;
+      if (!didDrag && Math.abs(deltaY) > 5) {
+        didDrag = true;
+        trigger.classList.add('dragging');
+      }
+      if (didDrag) {
+        applyVerticalPos(startTop + deltaY);
+      }
+    });
+
+    function endDrag(e) {
+      if (!isPointerDown) return;
+      isPointerDown = false;
+      trigger.classList.remove('dragging');
+      if (trigger.hasPointerCapture(e.pointerId)) {
+        trigger.releasePointerCapture(e.pointerId);
+      }
+      if (didDrag) {
+        suppressClick = true;
+        const finalTop = clampTop(floatRoot.getBoundingClientRect().top);
+        try {
+          localStorage.setItem(POS_KEY, String(Math.round(finalTop)));
+        } catch {
+          // Ignore storage errors
+        }
+      }
+    }
+
+    trigger.addEventListener('pointerup', endDrag);
+    trigger.addEventListener('pointercancel', endDrag);
 
     function loadPrefs() {
       try {
@@ -360,18 +474,23 @@
     }
 
     function setOpen(open) {
+      if (open) updatePanelDirection();
       panel.classList.toggle('hidden', !open);
       trigger.setAttribute('aria-expanded', String(open));
     }
 
     trigger.addEventListener('click', function (e) {
       e.stopPropagation();
+      if (suppressClick) {
+        suppressClick = false;
+        return;
+      }
       const isOpen = trigger.getAttribute('aria-expanded') === 'true';
       setOpen(!isOpen);
     });
 
     document.addEventListener('click', function (e) {
-      if (!panel.classList.contains('hidden') && !panel.contains(e.target) && e.target !== trigger) {
+      if (!panel.classList.contains('hidden') && !floatRoot.contains(e.target)) {
         setOpen(false);
       }
     });

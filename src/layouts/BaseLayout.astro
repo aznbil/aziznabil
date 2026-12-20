@@ -116,7 +116,6 @@ const { avatarAsset, avatarUrl, avatarAlt, socialLinks } = await getSiteSettings
           <div class="header-controls">
             <ThemeToggle />
             <LanguageTranslator />
-            <AccessibilityMenu />
             <a href="/about" class="avatar-btn" aria-label="About Aziz Nabil" title="About Aziz Nabil">
               {
                 avatarAsset ? (
@@ -217,6 +216,9 @@ const { avatarAsset, avatarUrl, avatarAlt, socialLinks } = await getSiteSettings
         </div>
       </div>
     </footer>
+
+    <!-- Floating Accessibility Widget -->
+    <AccessibilityMenu />
   </body>
 </html>
 
