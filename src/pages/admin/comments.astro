@@ -17,6 +17,7 @@ interface AdminCommentRow {
   id: string;
   post_slug: string;
   name: string;
+  email: string;
   body: string;
   status: CommentStatus;
   created_at: string;
@@ -117,12 +118,12 @@ if (auth.ok) {
     }
   }
 
-  // Load comments & counts using explicit public-safe columns
+  // Load comments & counts (email is only selected & rendered inside authenticated admin view)
   try {
     const supabase = getSupabaseServiceClient();
     const { data, error } = await supabase
       .from('comments')
-      .select('id, post_slug, name, body, status, created_at')
+      .select('id, post_slug, name, email, body, status, created_at')
       .order('created_at', { ascending: false });
 
     if (error) {
@@ -289,6 +290,10 @@ if (auth.ok) {
                       <div class="mod-meta">
                         <div class="mod-author-row">
                           <h2 class="mod-author">{comment.name}</h2>
+                          <span class="meta-dot" aria-hidden="true">•</span>
+                          <a href={`mailto:${comment.email}`} class="mod-email label-text">
+                            {comment.email}
+                          </a>
                           <span class="meta-dot" aria-hidden="true">•</span>
                           <time class="label-text" datetime={comment.created_at}>
                             {formatDisplayDate(comment.created_at, 'short')}
@@ -717,6 +722,16 @@ if (auth.ok) {
 
   .meta-dot {
     color: var(--color-text-muted);
+  }
+
+  .mod-email {
+    color: var(--color-text-secondary);
+    text-decoration: none;
+  }
+
+  .mod-email:hover {
+    color: var(--color-accent);
+    text-decoration: underline;
   }
 
   .mod-post-link {
