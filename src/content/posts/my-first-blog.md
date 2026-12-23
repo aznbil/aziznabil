@@ -3,12 +3,7 @@ title: My first blog
 description: This is the first you're being author??
 publishedAt: 2026-12-07
 updatedAt: 2026-12-07
-coverImage:
-  src: >-
-    https://res.cloudinary.com/vgcoxtk9/image/upload/f_auto/q_auto/giyu-tomioka-amoled-3840x2160-22604.png
-  alt: test
-  height: 2160
-  width: 3840
+coverImage: {}
 tags: []
 language: en
 draft: false
