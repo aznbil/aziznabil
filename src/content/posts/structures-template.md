@@ -14,6 +14,8 @@ draft: true
 
 [Short explanation + optional screenshot or example]
 
+![test-pic](%5Bhttps://res.cloudinary.com/vgcoxtk9/image/upload/f_auto/q_auto/giyu-tomioka-amoled-3840x2160-22604.png%5D\(https://res.cloudinary.com/vgcoxtk9/image/upload/f_auto/q_auto/giyu-tomioka-amoled-3840x2160-22604.png))
+
 ## [Main Point 2 / What Happened or How You Did It]
 
 [Steps, tips, or challenges you ran into]
