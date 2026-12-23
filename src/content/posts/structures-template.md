@@ -1,5 +1,5 @@
 ---
-title: Structures Template
+title: Structures Template- Draft
 coverImage: {}
 tags: []
 language: en
