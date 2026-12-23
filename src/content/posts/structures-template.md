@@ -3,7 +3,7 @@ title: Structures Template
 coverImage: {}
 tags: []
 language: en
-draft: true
+draft: false
 ---
 # [Clear Title About One Specific Topic]
 
