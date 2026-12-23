@@ -52,6 +52,12 @@ export default config({
         content: fields.markdoc({
           label: "Content",
           extension: "md",
+          options: {
+            image: {
+              directory: "public/images/posts",
+              publicPath: "/images/posts/",
+            },
+          },
         }),
       },
     }),
@@ -112,6 +118,12 @@ export default config({
         content: fields.markdoc({
           label: "Content",
           extension: "md",
+          options: {
+            image: {
+              directory: "public/images/about",
+              publicPath: "/images/about/",
+            },
+          },
         }),
       },
     }),
