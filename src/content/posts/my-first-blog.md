@@ -21,3 +21,5 @@ I will be sharing my knowledge not only about Tech, i'm also like in others subj
 - Health
 
 So if you also have same interesting with me, let's connect then. I'm so happy to share my interested to you guys. Keep support me!!
+
+![test](%5Bhttps://res.cloudinary.com/vgcoxtk9/image/upload/f_auto/q_auto/giyu-tomioka-amoled-3840x2160-22604.png%5D\(https://res.cloudinary.com/vgcoxtk9/image/upload/f_auto/q_auto/giyu-tomioka-amoled-3840x2160-22604.png))
